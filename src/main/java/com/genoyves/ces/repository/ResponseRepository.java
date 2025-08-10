@@ -1,0 +1,28 @@
+package com.genoyves.ces.repository;
+
+import com.genoyves.ces.entity.Response;
+import com.genoyves.ces.enums.PostType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface ResponseRepository extends JpaRepository<Response, Long> {
+
+    List<Response> findByPostIdAndPostTypeAndIsPublicTrue(Long postId, PostType postType);
+
+    @Query("SELECT r FROM Response r WHERE r.postId = :postId AND r.postType = :postType AND " +
+           "(r.isPublic = true OR r.responder.id = :userId)")
+    List<Response> findVisibleResponsesByPostIdAndPostTypeForUser(
+            @Param("postId") Long postId,
+            @Param("postType") PostType postType,
+            @Param("userId") Long userId);
+
+    List<Response> findByResponderIdOrderByCreatedAtDesc(Long responderId);
+
+    @Query("SELECT r FROM Response r WHERE r.postType = :postType ORDER BY r.createdAt DESC")
+    List<Response> findByPostTypeOrderByCreatedAtDesc(@Param("postType") PostType postType);
+}
