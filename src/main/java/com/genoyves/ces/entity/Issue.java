@@ -1,11 +1,13 @@
 package com.genoyves.ces.entity;
 
+import com.genoyves.ces.enums.IssueStatus;
 import com.genoyves.ces.enums.IssueType;
 import com.genoyves.ces.enums.Language;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.Where;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -30,16 +32,24 @@ public class Issue {
     @Enumerated(EnumType.STRING)
     private Language language;
 
-
     @Enumerated(EnumType.STRING)
     @Column(name = "issue_type")
     private IssueType issueType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "issue_status")
+    private IssueStatus issueStatus = IssueStatus.RECEIVED;
+
+    @Column(name = "last_status_update_time")
+    private LocalDateTime lastStatusUpdateTime;
+
+    @Column(name = "escalation_time")
+    private LocalDateTime escalationTime;
 
     @Column(name = "ticket_id", unique = true)
     private String ticketId;
 
     private String category;
-
 
     @Column(name = "is_private")
     private Boolean isPrivate = false;
@@ -86,7 +96,6 @@ public class Issue {
     @OneToMany(mappedBy = "parentIssue", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<Issue> childIssues = new HashSet<>();
 
-
     @ManyToMany
     @JoinTable(
             name = "issue_likes",
@@ -102,7 +111,25 @@ public class Issue {
             inverseJoinColumns = @JoinColumn(name = "user_id")
     )
     private Set<User> followers = new HashSet<>();
+
+    // Custom setter for issueStatus to automatically update timestamps
+    public void setIssueStatus(IssueStatus issueStatus) {
+        this.issueStatus = issueStatus;
+        this.lastStatusUpdateTime = LocalDateTime.now();
+
+        // Set escalation time when status changes to ESCALATED
+        if (issueStatus == IssueStatus.ESCALATED && this.escalationTime == null) {
+            this.escalationTime = LocalDateTime.now();
+        }
+
+        // Update escalation time for any status changes after escalation has occurred
+        if (this.escalationTime != null && issueStatus != IssueStatus.ESCALATED) {
+            this.escalationTime = LocalDateTime.now();
+        }
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        this.lastStatusUpdateTime = LocalDateTime.now();
+    }
 }
-
-
-

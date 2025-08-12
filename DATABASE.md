@@ -89,6 +89,11 @@ Table: issues
 - `id` (Primary Key)
 - `title`, `description`
 - `language` (ENUM)
+- `issue_type` (ENUM: IssueType)
+- `issue_status` (ENUM: IssueStatus, defaults to RECEIVED)
+- `last_status_update_time` (Timestamp of last status change)
+- `escalation_time` (Timestamp when issue was escalated)
+- `ticket_id` (Unique ticket identifier)
 - `category`
 - `is_private` (Boolean)
 - `created_by` (Foreign Key to User)
@@ -380,6 +385,21 @@ Most entities include:
 - IN_PROGRESS
 - RESOLVED
 - CLOSED
+
+### IssueStatus
+- RECEIVED
+- UNDER_REVIEW
+- IN_PROGRESS
+- RESOLVED
+- ESCALATED
+- CLOSED
+
+### IssueType
+- BUG
+- FEATURE_REQUEST
+- COMPLAINT
+- INQUIRY
+- OTHER
 
 ## 🚀 Future Considerations
 
