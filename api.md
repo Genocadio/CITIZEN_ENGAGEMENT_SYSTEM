@@ -1,11 +1,39 @@
 # API Documentation
 
-This document provides comprehensive documentation for the Authentication and User Management API endpoints.
+This document provides comprehensive documentation for the CES (Citizen Engagement System) API endpoints.
 
 ## Base URL
 ```
 /api
 ```
+
+## Production Deployment
+
+### Current Deployment
+The CES backend is currently deployed in production using Docker Compose on Digital Ocean:
+
+- **Domain**: `api.nexxserve.tech`
+- **Admin Panel**: `api.nexxserve.tech/admin`
+- **Portainer**: `api.nexxserve.tech:9000`
+- **HTTPS**: Configured with Nginx reverse proxy
+
+### Available Controllers
+The system provides the following main API controllers:
+
+1. **Auth Controller** (`/api/auth`) - User authentication and registration
+2. **User Controller** (`/api/users`) - User management and profiles
+3. **Issue Controller** (`/api/issues`) - Issue reporting and tracking
+4. **Topic Controller** (`/api/topics`) - Community discussions
+5. **TopicReply Controller** (`/api/topic-replies`) - Nested topic replies
+6. **Poll Controller** (`/api/polls`) - Community polling system
+7. **Survey Controller** (`/api/surveys`) - Comprehensive survey system
+8. **Announcement Controller** (`/api/announcements`) - Official announcements
+9. **Comment Controller** (`/api/comments`) - Universal commenting system
+10. **Response Controller** (`/api/responses`) - Official responses to issues
+11. **Dashboard Controller** (`/api/dashboard`) - Leader performance metrics
+12. **IssueExport Controller** (`/api/issue-export`) - Data export functionality
+13. **USSD Controller** (`/api/ussd`) - Mobile USSD integration
+14. **EmailTest Controller** (`/api/email-test`) - Email system testing
 
 ## Authentication
 
@@ -24,12 +52,17 @@ Authorization: Bearer <access_token>
 ### PostType
 - `ISSUE`
 - `RESPONSE`
+- `TOPIC`
+- `ANNOUNCEMENT`
+- `COMMENT`
+- `SURVEY`
+- `POLL`
 
 ### Role
-- `USER`
+- `CITIZEN`
+- `LEADER`
 - `ADMIN`
-- `DISTRICT_LEADER`
-- `SECTOR_LEADER`
+- `SUPER_ADMIN`
 
 ### Status
 - `PENDING`
@@ -716,6 +749,9 @@ Authorization: Bearer <access_token>
 
 **Path Parameters:**
 - `pollId` (Long): Poll ID
+
+**Query Parameters:**
+- `userId` (Long): User ID (must be the creator or admin)
 
 **Response:**
 - **Status Code:** `204 No Content` (Success)
@@ -1678,6 +1714,63 @@ Authorization: Bearer <access_token>
 
 ---
 
+## Dashboard Controller (`/api/dashboard`)
+
+### 1. Get Leader Dashboard
+
+**Endpoint:** `GET /api/dashboard/leader`
+
+**Description:** Retrieve comprehensive performance metrics for the current leader user.
+
+**Authentication:** Required (Leader role)
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+- **Status Code:** `404 Not Found` (Leader not found)
+
+**Success Response Body:**
+```json
+{
+  "leaderInfo": {
+    "id": 1,
+    "name": "John Doe"
+  },
+  "issueMetrics": {
+    "totalAssigned": 25,
+    "resolved": 18,
+    "inProgress": 5,
+    "pending": 2,
+    "escalated": 0,
+    "resolutionRate": 72.0
+  },
+  "topicMetrics": {
+    "created": 12,
+    "participating": 8,
+    "following": 15,
+    "totalUpvotesReceived": 45
+  },
+  "announcementMetrics": {
+    "created": 8,
+    "totalViews": 156,
+    "averageViews": 19.5,
+    "active": 6
+  },
+  "responseMetrics": {
+    "totalGiven": 32,
+    "recentResponses": 8,
+    "averageResponseTimeHours": 4.2
+  },
+  "performanceScores": {
+    "overallScore": 85.5,
+    "responseTimeScore": 90.0,
+    "resolutionScore": 88.0,
+    "engagementScore": 82.0
+  }
+}
+```
+
+---
+
 ## Response Controller (`/api/responses`)
 
 ### 1. Create Response
@@ -1832,6 +1925,185 @@ Authorization: Bearer <access_token>
 
 **Path Parameters:**
 - `id` (Long): Response ID
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+
+---
+
+## Announcement Controller (`/api/announcements`)
+
+### 1. Create Announcement
+
+**Endpoint:** `POST /api/announcements`
+
+**Description:** Create a new official announcement.
+
+**Authentication:** Required (Admin/Leader role)
+
+**Request Body:**
+```json
+{
+  "title": "Important Community Update",
+  "description": "New community guidelines will be implemented next week",
+  "language": "ENGLISH",
+  "endTime": "2025-08-30T23:59:59"
+}
+```
+
+**Response:**
+- **Status Code:** `201 Created` (Success)
+- **Status Code:** `400 Bad Request` (Validation error)
+
+**Success Response Body:**
+```json
+{
+  "id": 1,
+  "title": "Important Community Update",
+  "description": "New community guidelines will be implemented next week",
+  "language": "ENGLISH",
+  "endTime": "2025-08-30T23:59:59",
+  "createdAt": "2025-08-10T10:30:00",
+  "updatedAt": "2025-08-10T10:30:00"
+}
+```
+
+---
+
+### 2. Get Announcement by ID
+
+**Endpoint:** `GET /api/announcements/{id}`
+
+**Description:** Retrieve a specific announcement by ID.
+
+**Authentication:** Required
+
+**Path Parameters:**
+- `id` (Long): Announcement ID
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+- **Status Code:** `404 Not Found` (Announcement not found)
+
+---
+
+### 3. Get All Announcements
+
+**Endpoint:** `GET /api/announcements`
+
+**Description:** Retrieve all announcements with pagination.
+
+**Authentication:** Required
+
+**Query Parameters:**
+- `page` (int, optional): Page number (default: 0)
+- `size` (int, optional): Page size (default: 10)
+- `sort` (string, optional): Sort criteria
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+
+---
+
+### 4. Get Active Announcements
+
+**Endpoint:** `GET /api/announcements/active`
+
+**Description:** Retrieve all currently active announcements.
+
+**Authentication:** Required
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+
+---
+
+### 5. Get Announcements by Language
+
+**Endpoint:** `GET /api/announcements/language/{language}`
+
+**Description:** Retrieve announcements filtered by language.
+
+**Authentication:** Required
+
+**Path Parameters:**
+- `language` (Language): Language enum value
+
+**Query Parameters:**
+- `page` (int, optional): Page number (default: 0)
+- `size` (int, optional): Page size (default: 10)
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+
+---
+
+### 6. Search Announcements
+
+**Endpoint:** `GET /api/announcements/search`
+
+**Description:** Search announcements by keyword.
+
+**Authentication:** Required
+
+**Query Parameters:**
+- `keyword` (String): Search keyword
+- `page` (int, optional): Page number (default: 0)
+- `size` (int, optional): Page size (default: 10)
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+
+---
+
+### 7. Update Announcement
+
+**Endpoint:** `PUT /api/announcements/{id}`
+
+**Description:** Update an existing announcement.
+
+**Authentication:** Required (Creator or Admin role)
+
+**Path Parameters:**
+- `id` (Long): Announcement ID
+
+**Request Body:** Same as Create Announcement
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+- **Status Code:** `404 Not Found` (Announcement not found)
+- **Status Code:** `403 Forbidden` (Not authorized to update)
+
+---
+
+### 8. Delete Announcement
+
+**Endpoint:** `DELETE /api/announcements/{id}`
+
+**Description:** Delete an announcement.
+
+**Authentication:** Required (Creator or Admin role)
+
+**Path Parameters:**
+- `id` (Long): Announcement ID
+
+**Response:**
+- **Status Code:** `204 No Content` (Success)
+- **Status Code:** `404 Not Found` (Announcement not found)
+- **Status Code:** `403 Forbidden` (Not authorized to delete)
+
+---
+
+### 9. Mark Announcement as Viewed
+
+**Endpoint:** `POST /api/announcements/{id}/view`
+
+**Description:** Mark an announcement as viewed by the current user.
+
+**Authentication:** Required
+
+**Path Parameters:**
+- `id` (Long): Announcement ID
 
 **Response:**
 - **Status Code:** `200 OK` (Success)
@@ -2348,6 +2620,138 @@ All endpoints follow consistent error handling patterns:
 - **401 Unauthorized**: Authentication required or invalid credentials
 - **404 Not Found**: Resource not found
 - **500 Internal Server Error**: Server-side errors
+
+---
+
+## USSD Controller (`/api/ussd`)
+
+### 1. Process USSD Request
+
+**Endpoint:** `POST /api/ussd`
+
+**Description:** Process USSD requests from mobile users for basic system access.
+
+**Authentication:** Not required (USSD gateway access)
+
+**Request Body:**
+```json
+{
+  "sessionId": "12345",
+  "phoneNumber": "+250788123456",
+  "text": "1*2*3",
+  "serviceCode": "*123#"
+}
+```
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+
+**Success Response Body:**
+```json
+{
+  "sessionId": "12345",
+  "message": "Welcome to CES\n1. Report Issue\n2. View Issues\n3. Community Topics\n4. Exit",
+  "status": "CON"
+}
+```
+
+---
+
+### 2. USSD Menu Navigation
+
+**Endpoint:** `POST /api/ussd/menu`
+
+**Description:** Handle USSD menu navigation and user input processing.
+
+**Authentication:** Not required
+
+**Request Body:**
+```json
+{
+  "sessionId": "12345",
+  "phoneNumber": "+250788123456",
+  "text": "1",
+  "serviceCode": "*123#"
+}
+```
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+
+---
+
+## IssueExport Controller (`/api/issue-export`)
+
+### 1. Export Issues to CSV
+
+**Endpoint:** `GET /api/issue-export/csv`
+
+**Description:** Export issues data to CSV format for analysis.
+
+**Authentication:** Required (Admin role)
+
+**Query Parameters:**
+- `startDate` (String, optional): Start date filter (ISO format)
+- `endDate` (String, optional): End date filter (ISO format)
+- `status` (String, optional): Issue status filter
+- `location` (String, optional): Location filter
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+- **Content-Type:** `text/csv`
+
+---
+
+### 2. Export Issues to Excel
+
+**Endpoint:** `GET /api/issue-export/excel`
+
+**Description:** Export issues data to Excel format for analysis.
+
+**Authentication:** Required (Admin role)
+
+**Query Parameters:**
+- `startDate` (String, optional): Start date filter (ISO format)
+- `endDate` (String, optional): End date filter (ISO format)
+- `status` (String, optional): Issue status filter
+- `location` (String, optional): Location filter
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+- **Content-Type:** `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+
+---
+
+## EmailTest Controller (`/api/email-test`)
+
+### 1. Test Email Configuration
+
+**Endpoint:** `POST /api/email-test/send`
+
+**Description:** Send a test email to verify email system configuration.
+
+**Authentication:** Required (Admin role)
+
+**Request Body:**
+```json
+{
+  "to": "test@example.com",
+  "subject": "Test Email",
+  "body": "This is a test email from CES system"
+}
+```
+
+**Response:**
+- **Status Code:** `200 OK` (Success)
+- **Status Code:** `500 Internal Server Error` (Email configuration error)
+
+**Success Response Body:**
+```json
+{
+  "message": "Test email sent successfully",
+  "timestamp": "2025-08-10T10:30:00"
+}
+```
 
 ---
 

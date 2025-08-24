@@ -53,12 +53,14 @@ public class CommentMapper {
         }
 
         // Check if current user has voted
-        boolean hasVoted = false;
+        boolean hasUpvoted = false;
+        boolean hasDownvoted = false;
         if (currentUserId != null) {
-            hasVoted = comment.getUpvotes().stream().anyMatch(user -> user.getId().equals(currentUserId)) ||
-                       comment.getDownvotes().stream().anyMatch(user -> user.getId().equals(currentUserId));
+            hasUpvoted = comment.getUpvotes().stream().anyMatch(user -> user.getId().equals(currentUserId));
+            hasDownvoted = comment.getDownvotes().stream().anyMatch(user -> user.getId().equals(currentUserId));
         }
-        dto.setHasvoted(hasVoted);
+        dto.setHasUpvoted(hasUpvoted);
+        dto.setHasDownvoted(hasDownvoted);
 
         // Set vote counts
         dto.setUpvotes(comment.getUpvotes().size());

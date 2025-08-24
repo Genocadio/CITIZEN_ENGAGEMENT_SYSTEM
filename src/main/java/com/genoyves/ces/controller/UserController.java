@@ -6,6 +6,8 @@ import com.genoyves.ces.dto.request.UserUpdateRequestDto;
 import com.genoyves.ces.dto.response.UserResponseDto;
 import com.genoyves.ces.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -30,6 +32,14 @@ public class UserController {
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+    @GetMapping("/leaders")
+    public ResponseEntity<Page<UserResponseDto>> searchLeaders(
+            @RequestParam(required = false, defaultValue = "") String name,
+            Pageable pageable) {
+        Page<UserResponseDto> leaders = userService.searchLeaders(name, pageable);
+        return ResponseEntity.ok(leaders);
     }
 
     @PutMapping("/{id}")

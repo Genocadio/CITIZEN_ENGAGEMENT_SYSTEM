@@ -5,33 +5,80 @@ import com.genoyves.ces.dto.request.LinkIssueRequestDto;
 import com.genoyves.ces.dto.response.IssueResponseDto;
 import com.genoyves.ces.entity.Issue;
 import com.genoyves.ces.entity.Location;
-import com.genoyves.ces.enums.IssueType;
-import com.genoyves.ces.enums.PostType;
+import com.genoyves.ces.entity.User;
+import com.genoyves.ces.enums.*;
+import com.genoyves.ces.exception.ResourceNotFoundException;
 import com.genoyves.ces.mapper.IssueMapper;
 import com.genoyves.ces.repository.AttachmentRepository;
 import com.genoyves.ces.repository.IssueRepository;
+import com.genoyves.ces.repository.UserRepository;
+import com.genoyves.ces.service.EmailService;
+import com.genoyves.ces.enums.EmailStatus;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.genoyves.ces.enums.LinkType;
+
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class IssueService {
 
     private final IssueRepository issueRepository;
     private final AttachmentRepository attachmentRepository;
     private final LocationService locationService;
     private final IssueMapper issueMapper;
+    private final UserRepository userRepository;
+    private final EmailService emailService;
 
     private String generateTicketId() {
-        return "TKT-" + System.currentTimeMillis() + "-" + (int)(Math.random() * 1000);
+        int randomNumber = (int) (Math.random() * 90000) + 10000; // Generates a 5-digit number
+        return "TK" + randomNumber;
+    }
+
+
+    @Transactional(readOnly = true)
+    public Page<IssueResponseDto> searchIssues(String query, Long currentUserId, Pageable pageable) {
+        Page<Issue> issues = issueRepository.searchIssues(query, pageable);
+        return issues.map(issue -> issueMapper.toResponseDto(issue, currentUserId));
+    }
+
+    public IssueResponseDto updateIssueStatus(Long issueId, IssueStatus status, Long currentUserId) {
+        Issue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", issueId));
+        issue.setIssueStatus(status);
+        Issue savedIssue = issueRepository.save(issue);
+        
+        // Send email notification to issue creator about status change (async)
+        if (savedIssue.getCreatedBy() != null) {
+            emailService.sendIssueStatusUpdateEmail(savedIssue, savedIssue.getCreatedBy(), status)
+                    .thenAccept(result -> {
+                        if (result != null && result.getStatus() == EmailStatus.FAILED) {
+                            log.warn("Failed to send status update email to user {}: {}", savedIssue.getCreatedBy().getId(), result.getMessage());
+                        }
+                    })
+                    .exceptionally(throwable -> {
+                        log.error("Error sending status update email to user {}: {}", savedIssue.getCreatedBy().getId(), throwable.getMessage());
+                        return null;
+                    });
+        }
+        
+        return issueMapper.toResponseDto(savedIssue, currentUserId);
     }
 
     public IssueResponseDto createIssue(IssueRequestDto requestDto, Long currentUserId) {
         Issue issue = issueMapper.toEntity(requestDto);
+
+        // Fix: Check if assignedTo is not null AND has an ID before proceeding
+        if(issue.getAssignedTo() != null && issue.getAssignedTo().getId() != null) {
+            User leader = userRepository.findById(issue.getAssignedTo().getId()).orElse(null);
+            issue.setAssignedTo(leader);
+        }
 
         if (issue.getIssueType() == IssueType.NEGATIVE_ISSUE) {
             issue.setTicketId(generateTicketId());
@@ -42,6 +89,8 @@ public class IssueService {
             Location location = locationService.findOrCreateLocation(issue.getLocation());
             issue.setLocation(location);
         }
+        issue.setUrgency(Urgency.MEDIUM);
+        issue.setLevel(Level.CELL);
 
         Issue savedIssue = issueRepository.save(issue);
 
@@ -55,15 +104,88 @@ public class IssueService {
             savedIssue = issueRepository.save(savedIssue);
         }
 
+        // Send email notification to issue creator (async)
+        User creator = userRepository.findById(currentUserId)
+                .orElse(null);
+        if (creator != null) {
+            emailService.sendIssueCreationEmail(savedIssue, creator)
+                    .thenAccept(result -> {
+                        if (result != null && result.getStatus() == EmailStatus.FAILED) {
+                            log.warn("Failed to send issue creation email to user {}: {}", creator.getId(), result.getMessage());
+                        }
+                    })
+                    .exceptionally(throwable -> {
+                        log.error("Error sending issue creation email to user {}: {}", creator.getId(), throwable.getMessage());
+                        return null;
+                    });
+        }
+
         return issueMapper.toResponseDto(savedIssue, currentUserId);
+    }
+
+    public IssueResponseDto toggleFollowIssue(Long issueId, Long currentUserId) {
+        Issue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", issueId));
+        User user = userRepository.findById(currentUserId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (issue.getFollowers().contains(user)) {
+            issue.getFollowers().remove(user);
+        } else {
+            issue.getFollowers().add(user);
+        }
+        Issue savedIssue = issueRepository.save(issue);
+        return issueMapper.toResponseDto(savedIssue, currentUserId);
+    }
+
+    public long getFollowerCount(Long issueId) {
+        Issue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", issueId));
+        return issue.getFollowers().size();
+    }
+
+    public IssueResponseDto updateUrgency(Long issueId, Urgency urgency, Long currentUserId) {
+        Issue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", issueId));
+        issue.updateUrgency(urgency);
+        Issue saved = issueRepository.save(issue);
+        return issueMapper.toResponseDto(saved, currentUserId);
+    }
+
+    public IssueResponseDto escalateLevel(Long issueId, Level newLevel, Long userId, Long currentUserId) {
+        Issue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", issueId));
+        issue.escalateLevel(newLevel);
+        if (userId != null) {
+            User newLeader = userRepository.findById(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+            issue.setAssignedTo(newLeader);
+        }
+        Issue saved = issueRepository.save(issue);
+        
+        // Send email notification to issue creator about escalation (async)
+        if (saved.getCreatedBy() != null) {
+            emailService.sendIssueStatusUpdateEmail(saved, saved.getCreatedBy(), saved.getIssueStatus())
+                    .thenAccept(result -> {
+                        if (result != null && result.getStatus() == EmailStatus.FAILED) {
+                            log.warn("Failed to send escalation email to user {}: {}", saved.getCreatedBy().getId(), result.getMessage());
+                        }
+                    })
+                    .exceptionally(throwable -> {
+                        log.error("Error sending escalation email to user {}: {}", saved.getCreatedBy().getId(), throwable.getMessage());
+                        return null;
+                    });
+        }
+        
+        return issueMapper.toResponseDto(saved, currentUserId);
     }
 
     public IssueResponseDto linkIssue(Long issueId, LinkIssueRequestDto linkRequest, Long currentUserId) {
         Issue issue = issueRepository.findById(issueId)
-                .orElseThrow(() -> new RuntimeException("Issue not found with id: " + issueId));
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", issueId));
 
         Issue linkedIssue = issueRepository.findById(linkRequest.getLinkedIssueId())
-                .orElseThrow(() -> new RuntimeException("Linked issue not found with id: " + linkRequest.getLinkedIssueId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", linkRequest.getLinkedIssueId()));
 
         // Handle parent-child relationships
         if (linkRequest.getLinkType() == LinkType.PARENT_OF) {
@@ -84,12 +206,13 @@ public class IssueService {
         return issueMapper.toResponseDto(issue, currentUserId);
     }
 
+
     public IssueResponseDto unlinkIssue(Long issueId, Long linkedIssueId, Long currentUserId) {
         Issue issue = issueRepository.findById(issueId)
-                .orElseThrow(() -> new RuntimeException("Issue not found with id: " + issueId));
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", issueId));
 
         Issue linkedIssue = issueRepository.findById(linkedIssueId)
-                .orElseThrow(() -> new RuntimeException("Linked issue not found with id: " + linkedIssueId));
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", linkedIssueId));
 
         // Remove all types of links
         issue.getLinkedIssues().remove(linkedIssue);
@@ -111,9 +234,40 @@ public class IssueService {
         return issueMapper.toResponseDto(issue, currentUserId);
     }
 
+    @Transactional(readOnly = true)
+    public Page<IssueResponseDto> getAllIssues(Long currentUserId, Pageable pageable) {
+        Page<Issue> issues = issueRepository.findAll(pageable);
+        return issues.map(issue -> issueMapper.toResponseDto(issue, currentUserId));
+    }
+
+    // Add additional paginated methods for specific queries
+    @Transactional(readOnly = true)
+    public Page<IssueResponseDto> getIssuesByCreatedBy(Long createdById, Long currentUserId, Pageable pageable) {
+        Page<Issue> issues = issueRepository.findByCreatedById(createdById, pageable);
+        return issues.map(issue -> issueMapper.toResponseDto(issue, currentUserId));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<IssueResponseDto> getIssuesByAssignedTo(Long assignedToId, Long currentUserId, Pageable pageable) {
+        Page<Issue> issues = issueRepository.findByAssignedToId(assignedToId, pageable);
+        return issues.map(issue -> issueMapper.toResponseDto(issue, currentUserId));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<IssueResponseDto> getIssuesByLanguage(Language language, Long currentUserId, Pageable pageable) {
+        Page<Issue> issues = issueRepository.findByLanguage(language, pageable);
+        return issues.map(issue -> issueMapper.toResponseDto(issue, currentUserId));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<IssueResponseDto> searchIssuesByKeyword(String keyword, Long currentUserId, Pageable pageable) {
+        Page<Issue> issues = issueRepository.findByKeyword(keyword, pageable);
+        return issues.map(issue -> issueMapper.toResponseDto(issue, currentUserId));
+    }
+
     public IssueResponseDto updateIssue(Long id, IssueRequestDto requestDto, Long currentUserId) {
         Issue issue = issueRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Issue not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", id));
 
         // Delete existing attachments
         attachmentRepository.deleteByParentIdAndParentType(id, PostType.ISSUE);
@@ -141,9 +295,38 @@ public class IssueService {
         return issueMapper.toResponseDto(updatedIssue, currentUserId);
     }
 
+    // NEW: Like methods
+    public IssueResponseDto likeIssue(Long issueId, Long currentUserId) {
+        Issue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", issueId));
+
+        User user = userRepository.findById(currentUserId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Add user to likes
+        issue.getLikes().add(user);
+
+        Issue savedIssue = issueRepository.save(issue);
+        return issueMapper.toResponseDto(savedIssue, currentUserId);
+    }
+
+    public IssueResponseDto unlikeIssue(Long issueId, Long currentUserId) {
+        Issue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new ResourceNotFoundException("Issue", "id", issueId));
+
+        User user = userRepository.findById(currentUserId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Remove user from likes
+        issue.getLikes().remove(user);
+
+        Issue savedIssue = issueRepository.save(issue);
+        return issueMapper.toResponseDto(savedIssue, currentUserId);
+    }
+
     public void deleteIssue(Long id) {
         if (!issueRepository.existsById(id)) {
-            throw new RuntimeException("Issue not found with id: " + id);
+            throw new ResourceNotFoundException("Issue", "id", id);
         }
         // Attachments will be deleted by cascade
         issueRepository.deleteById(id);

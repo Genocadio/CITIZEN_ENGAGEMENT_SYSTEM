@@ -6,11 +6,14 @@ import com.genoyves.ces.dto.request.UserUpdateRequestDto;
 import com.genoyves.ces.dto.response.UserResponseDto;
 import com.genoyves.ces.entity.Location;
 import com.genoyves.ces.entity.User;
+import com.genoyves.ces.enums.Level;
 import com.genoyves.ces.enums.Role;
 import com.genoyves.ces.mapper.LocationMapper;
 import com.genoyves.ces.mapper.UserMapper;
 import com.genoyves.ces.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -44,6 +47,14 @@ public class UserService implements UserDetailsService {
                 .orElseThrow(() -> new RuntimeException("Authenticated user not found in database"));
     }
 
+    public Page<UserResponseDto> searchLeaders(String name, Pageable pageable) {
+        return userRepository.findByRoleInAndNameContainingIgnoreCase(
+                List.of(Role.CELL_LEADER, Role.SECTOR_LEADER, Role.DISTRICT_LEADER),
+                name,
+                pageable
+        ).map(userMapper::toResponseDto);
+    }
+
     public UserDetails loadUserByUsername(String emailOrPhone) throws UsernameNotFoundException {
         // Support login by email or phone
         Optional<User> user = userRepository.findByEmail(emailOrPhone);
@@ -59,18 +70,46 @@ public class UserService implements UserDetailsService {
         return userMapper.toResponseDto(savedUser);
     }
 
+    public User createUser(UserRegistrationRequestDto request) {
+        // Check if user already exists
+        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+            throw new RuntimeException("User with this email already exists");
+        }
+        if (userRepository.findByPhoneNumber(request.getPhoneNumber()).isPresent()) {
+            throw new RuntimeException("User with this phone number already exists");
+        }
+
+        // Create new user
+        User user = new User();
+        user.setFirstName(request.getFirstName());
+        user.setLastName(request.getLastName());
+        user.setMiddleName(request.getMiddleName());
+        user.setPhoneNumber(request.getPhoneNumber());
+        user.setEmail(request.getEmail());
+        user.setPassword(request.getPassword()); // Note: This should be encoded in production
+        user.setLanguage(request.getLanguage());
+        user.setRole(request.getRole());
+
+        User savedUser = userRepository.save(user);
+        return savedUser;
+    }
+
     public UserResponseDto completeProfile(Long userId, UserProfileCompletionRequestDto request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        if (request.getLastName() != null) {
-            user.setLastName(request.getLastName());
-        }
-        if (request.getMiddleName() != null) {
-            user.setMiddleName(request.getMiddleName());
-        }
         if (request.getProfileUrl() != null) {
             user.setProfileUrl(request.getProfileUrl());
+        }
+        if (request.getLevel() != null) {
+            Level level = request.getLevel();
+            if (level == Level.CELL) {
+                user.setRole(Role.CELL_LEADER);
+            } else if (level == Level.SECTOR) {
+                user.setRole(Role.SECTOR_LEADER);
+            } else if (level == Level.DISTRICT) {
+                user.setRole(Role.DISTRICT_LEADER);
+            }
         }
         if (request.getLocation() != null) {
             Location location = locationMapper.toEntity(request.getLocation());

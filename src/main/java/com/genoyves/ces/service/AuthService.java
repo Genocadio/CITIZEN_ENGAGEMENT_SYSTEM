@@ -42,6 +42,8 @@ public class AuthService {
 
         User user = new User();
         user.setEmail(request.getEmail());
+        user.setLastName(request.getLastName());
+        user.setMiddleName(request.getMiddleName());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setPhoneNumber(request.getPhoneNumber());
         user.setFirstName(request.getFirstName());

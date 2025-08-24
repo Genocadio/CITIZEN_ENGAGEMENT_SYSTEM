@@ -37,6 +37,7 @@ public class IssueRequestDto {
 
     private Long assignedToId;
 
+
     @Valid
     private LocationRequestDto location;
 

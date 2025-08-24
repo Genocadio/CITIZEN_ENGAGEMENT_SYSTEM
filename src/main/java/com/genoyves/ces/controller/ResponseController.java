@@ -76,6 +76,16 @@ public class ResponseController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/{id}/rate")
+    public ResponseEntity<ResponseResponseDto> rateResponse(
+            @PathVariable Long id,
+            @RequestParam int rating,
+            @RequestParam(required = false) String feedbackComment) {
+        Long currentUserId = getCurrentUserId();
+        ResponseResponseDto response = responseService.rateResponse(id, currentUserId, rating, feedbackComment);
+        return ResponseEntity.ok(response);
+    }
+
     @PostMapping("/{id}/upvote")
     public ResponseEntity<ResponseResponseDto> toggleUpvote(
             @PathVariable Long id) {

@@ -2,15 +2,21 @@ package com.genoyves.ces.service;
 
 import com.genoyves.ces.dto.request.ResponseRequestDto;
 import com.genoyves.ces.dto.response.ResponseResponseDto;
+import com.genoyves.ces.entity.Attachment;
 import com.genoyves.ces.entity.Issue;
 import com.genoyves.ces.entity.Response;
 import com.genoyves.ces.entity.User;
 import com.genoyves.ces.enums.PostType;
+import com.genoyves.ces.mapper.AttachmentMapper;
 import com.genoyves.ces.mapper.ResponseMapper;
+import com.genoyves.ces.repository.AttachmentRepository;
 import com.genoyves.ces.repository.IssueRepository;
 import com.genoyves.ces.repository.ResponseRepository;
 import com.genoyves.ces.repository.UserRepository;
+import com.genoyves.ces.service.EmailService;
+import com.genoyves.ces.enums.EmailStatus;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,12 +25,16 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class ResponseService {
 
     private final ResponseRepository responseRepository;
     private final UserRepository userRepository;
     private final IssueRepository issueRepository;
+    private final AttachmentRepository attachmentRepository;
     private final ResponseMapper responseMapper;
+    private final AttachmentMapper attachmentMapper;
+    private final EmailService emailService;
 
     public ResponseResponseDto createResponse(ResponseRequestDto requestDto, Long responderId) {
         User responder = userRepository.findById(responderId)
@@ -35,15 +45,67 @@ public class ResponseService {
 
         Response savedResponse = responseRepository.save(response);
 
+        if (requestDto.getPostType() == PostType.RESPONSE && requestDto.getPostId() != null) {
+            Response parent = responseRepository.findById(requestDto.getPostId())
+                    .orElseThrow(() -> new RuntimeException("Parent response not found"));
+            response.setParent(parent);
+        }
+
         // Update Issue's responses list if it's an issue response
         if (requestDto.getPostType() == PostType.ISSUE) {
             Issue issue = issueRepository.findById(requestDto.getPostId())
                     .orElseThrow(() -> new RuntimeException("Issue not found"));
             issue.getResponses().add(savedResponse);
             issueRepository.save(issue);
+            
+            // Send email notification to issue creator about the response (async)
+            if (issue.getCreatedBy() != null) {
+                emailService.sendIssueResponseEmail(issue, savedResponse, issue.getCreatedBy())
+                        .thenAccept(result -> {
+                            if (result != null && result.getStatus() == EmailStatus.FAILED) {
+                                log.warn("Failed to send response email to user {}: {}", issue.getCreatedBy().getId(), result.getMessage());
+                            }
+                        })
+                        .exceptionally(throwable -> {
+                            log.error("Error sending response email to user {}: {}", issue.getCreatedBy().getId(), throwable.getMessage());
+                            return null;
+                        });
+            }
         }
 
-        return responseMapper.toResponseDto(savedResponse, responderId);
+        // Handle attachments
+        List<Attachment> attachments = null;
+        if (requestDto.getAttachments() != null && !requestDto.getAttachments().isEmpty()) {
+            attachments = requestDto.getAttachments().stream()
+                    .map(attachmentDto -> attachmentMapper.toEntity(attachmentDto, savedResponse.getId(), PostType.RESPONSE))
+                    .toList();
+            attachments = attachmentRepository.saveAll(attachments);
+        }
+
+        return responseMapper.toResponseDto(savedResponse, attachments, responderId);
+    }
+
+    public ResponseResponseDto rateResponse(Long id, Long userId, int rating, String feedbackComment) {
+        if (rating < 1 || rating > 5) {
+            throw new IllegalArgumentException("Rating must be between 1 and 5");
+        }
+
+        Response response = responseRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Response not found"));
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        response.getRatings().put(user, rating);
+
+        if (feedbackComment != null && !feedbackComment.isBlank()) {
+            response.setFeedbackcomment(feedbackComment);
+        }
+
+        Response savedResponse = responseRepository.save(response);
+
+        List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(id, PostType.RESPONSE);
+        return responseMapper.toResponseDto(savedResponse, attachments, userId);
     }
 
     public ResponseResponseDto updateResponse(Long id, ResponseRequestDto requestDto, Long currentUserId) {
@@ -56,7 +118,23 @@ public class ResponseService {
 
         responseMapper.updateEntity(response, requestDto);
         Response updatedResponse = responseRepository.save(response);
-        return responseMapper.toResponseDto(updatedResponse, currentUserId);
+
+        // Handle attachments update
+        if (requestDto.getAttachments() != null) {
+            // Remove existing attachments
+            attachmentRepository.deleteByParentIdAndParentType(id, PostType.RESPONSE);
+
+            // Add new attachments
+            if (!requestDto.getAttachments().isEmpty()) {
+                List<Attachment> newAttachments = requestDto.getAttachments().stream()
+                        .map(attachmentDto -> attachmentMapper.toEntity(attachmentDto, id, PostType.RESPONSE))
+                        .toList();
+                attachmentRepository.saveAll(newAttachments);
+            }
+        }
+
+        List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(id, PostType.RESPONSE);
+        return responseMapper.toResponseDto(updatedResponse, attachments, currentUserId);
     }
 
     public void deleteResponse(Long id, Long currentUserId) {
@@ -75,6 +153,9 @@ public class ResponseService {
             issueRepository.save(issue);
         }
 
+        // Delete associated attachments
+        attachmentRepository.deleteByParentIdAndParentType(id, PostType.RESPONSE);
+
         responseRepository.delete(response);
     }
 
@@ -89,7 +170,10 @@ public class ResponseService {
         }
 
         return responses.stream()
-                .map(response -> responseMapper.toResponseDto(response, currentUserId))
+                .map(response -> {
+                    List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(response.getId(), PostType.RESPONSE);
+                    return responseMapper.toResponseDto(response, attachments, currentUserId);
+                })
                 .toList();
     }
 
@@ -98,7 +182,8 @@ public class ResponseService {
         Response response = responseRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Response not found"));
 
-        return responseMapper.toResponseDto(response, currentUserId);
+        List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(id, PostType.RESPONSE);
+        return responseMapper.toResponseDto(response, attachments, currentUserId);
     }
 
     public ResponseResponseDto toggleUpvote(Long id, Long userId) {
@@ -116,7 +201,8 @@ public class ResponseService {
         }
 
         Response savedResponse = responseRepository.save(response);
-        return responseMapper.toResponseDto(savedResponse, userId);
+        List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(id, PostType.RESPONSE);
+        return responseMapper.toResponseDto(savedResponse, attachments, userId);
     }
 
     public ResponseResponseDto toggleDownvote(Long id, Long userId) {
@@ -134,6 +220,7 @@ public class ResponseService {
         }
 
         Response savedResponse = responseRepository.save(response);
-        return responseMapper.toResponseDto(savedResponse, userId);
+        List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(id, PostType.RESPONSE);
+        return responseMapper.toResponseDto(savedResponse, attachments, userId);
     }
 }

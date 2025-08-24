@@ -1,3 +1,33 @@
 spring:
   application:
    name: CES
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ces
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          time_zone: UTC
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${GMAIL_EMAIL:your-email@gmail.com}
+    password: ${GMAIL_APP_PASSWORD:your-app-password}
+    from: ${GMAIL_EMAIL:your-email@gmail.com}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+  profiles:
+    active: dev

@@ -43,8 +43,7 @@ public class Announcement {
     private Set<User> viewers = new HashSet<>();
 
     // Attachments relationship
-    @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JoinColumn(name = "parent_id")
+    @OneToMany(mappedBy = "parentId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Where(clause = "parent_type = 'ANNOUNCEMENT'")
     private Set<Attachment> attachments = new HashSet<>();
 
@@ -56,6 +55,10 @@ public class Announcement {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    @ManyToOne
+    @JoinColumn(name = "created_by", nullable = false)
+    private User createdBy;
 
 
     @Column(nullable = false)

@@ -23,4 +23,6 @@ public class TopicReplyResponseDto {
     private int upvoteCount;
     private int downvoteCount;
     private int replyDepth;
+    private boolean hasUpvoted;
+    private boolean hasDownvoted;
 }

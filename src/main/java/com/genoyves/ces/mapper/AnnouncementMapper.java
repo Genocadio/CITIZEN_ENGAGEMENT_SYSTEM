@@ -31,8 +31,9 @@ public class AnnouncementMapper {
         dto.setTitle(announcement.getTitle());
         dto.setDescription(announcement.getDescription());
         dto.setLanguage(announcement.getLanguage());
-        dto.setViewCount(announcement.getViewers().size());
-        dto.setHasViewed(currentUser != null && announcement.getViewers().contains(currentUser));
+        dto.setViewCount(announcement.getViewers() != null ? announcement.getViewers().size() : 0);
+        // FIX: Add null check for viewers set before calling contains()
+        dto.setHasViewed(currentUser != null && announcement.getViewers() != null && announcement.getViewers().contains(currentUser));
         dto.setCreatedAt(announcement.getCreatedAt());
         dto.setUpdatedAt(announcement.getUpdatedAt());
         dto.setEndTime(announcement.getEndTime());

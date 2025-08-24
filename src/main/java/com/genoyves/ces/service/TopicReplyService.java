@@ -65,39 +65,39 @@ public class TopicReplyService {
         }
 
         log.info("Successfully created reply with id {}", savedReply.getId());
-        return topicReplyMapper.toResponseDto(savedReply, attachments);
+        return topicReplyMapper.toResponseDto(savedReply, attachments, userId);
     }
 
-    public TopicReplyResponseDto getReplyById(Long id) {
+    public TopicReplyResponseDto getReplyById(Long id, Long userId) {
         TopicReply reply = topicReplyRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Reply not found"));
 
         List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(id, PostType.TOPIC_REPLY);
-        return topicReplyMapper.toResponseDto(reply, attachments);
+        return topicReplyMapper.toResponseDto(reply, attachments, userId);
     }
 
-    public Page<TopicReplyResponseDto> getTopLevelRepliesByTopicId(Long topicId, Pageable pageable) {
+    public Page<TopicReplyResponseDto> getTopLevelRepliesByTopicId(Long topicId, Pageable pageable, Long userId) {
         Page<TopicReply> replies = topicReplyRepository.findTopLevelRepliesByTopicId(topicId, pageable);
         return replies.map(reply -> {
             List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(reply.getId(), PostType.TOPIC_REPLY);
-            return topicReplyMapper.toResponseDto(reply, attachments);
+            return topicReplyMapper.toResponseDto(reply, attachments,  userId);
         });
     }
 
-    public Page<TopicReplyResponseDto> getTopLevelRepliesByTopicIdOrderByUpvotes(Long topicId, Pageable pageable) {
+    public Page<TopicReplyResponseDto> getTopLevelRepliesByTopicIdOrderByUpvotes(Long topicId, Pageable pageable, Long userId) {
         Page<TopicReply> replies = topicReplyRepository.findTopLevelRepliesByTopicIdOrderByUpvotes(topicId, pageable);
         return replies.map(reply -> {
             List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(reply.getId(), PostType.TOPIC_REPLY);
-            return topicReplyMapper.toResponseDto(reply, attachments);
+            return topicReplyMapper.toResponseDto(reply, attachments, userId);
         });
     }
 
-    public List<TopicReplyResponseDto> getChildRepliesByParentId(Long parentReplyId) {
+    public List<TopicReplyResponseDto> getChildRepliesByParentId(Long parentReplyId, Long userId) {
         List<TopicReply> childReplies = topicReplyRepository.findChildRepliesByParentId(parentReplyId);
         return childReplies.stream()
                 .map(reply -> {
                     List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(reply.getId(), PostType.TOPIC_REPLY);
-                    return topicReplyMapper.toResponseDto(reply, attachments);
+                    return topicReplyMapper.toResponseDto(reply, attachments,  userId);
                 })
                 .toList();
     }
@@ -106,10 +106,54 @@ public class TopicReplyService {
         Page<TopicReply> replies = topicReplyRepository.findByCreatedByUserId(userId, pageable);
         return replies.map(reply -> {
             List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(reply.getId(), PostType.TOPIC_REPLY);
-            return topicReplyMapper.toResponseDto(reply, attachments);
+            return topicReplyMapper.toResponseDto(reply, attachments,  userId);
         });
     }
 
+    @Transactional
+    public TopicReplyResponseDto handleUpvote(Long replyId, Long userId) {
+        log.info("Handling upvote for reply {} by user {}", replyId, userId);
+
+        TopicReply reply = topicReplyRepository.findById(replyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reply not found"));
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (reply.getUpvotes().contains(user)) {
+            reply.getUpvotes().remove(user); // Remove upvote if already upvoted
+            log.info("Removed upvote for reply {} by user {}", replyId, userId);
+        } else {
+            reply.getUpvotes().add(user); // Add upvote
+            reply.getDownvotes().remove(user); // Remove downvote if downvoted
+            log.info("Added upvote for reply {} by user {}", replyId, userId);
+        }
+        List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(reply.getId(), PostType.TOPIC_REPLY);
+        return topicReplyMapper.toResponseDto(topicReplyRepository.save(reply), attachments, userId);
+    }
+
+    @Transactional
+    public TopicReplyResponseDto handleDownvote(Long replyId, Long userId) {
+        log.info("Handling downvote for reply {} by user {}", replyId, userId);
+
+        TopicReply reply = topicReplyRepository.findById(replyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reply not found"));
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (reply.getDownvotes().contains(user)) {
+            reply.getDownvotes().remove(user); // Remove downvote if already downvoted
+            log.info("Removed downvote for reply {} by user {}", replyId, userId);
+        } else {
+            reply.getDownvotes().add(user); // Add downvote
+            reply.getUpvotes().remove(user); // Remove upvote if upvoted
+            log.info("Added downvote for reply {} by user {}", replyId, userId);
+        }
+        List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(reply.getId(), PostType.TOPIC_REPLY);
+//        topicReplyRepository.save(reply);
+        return topicReplyMapper.toResponseDto(reply, attachments, userId);
+    }
     @Transactional
     public TopicReplyResponseDto updateReply(Long id, TopicReplyRequestDto requestDto, Long userId) {
         log.info("Updating reply {} by user {}", id, userId);
@@ -140,7 +184,7 @@ public class TopicReplyService {
 
         List<Attachment> attachments = attachmentRepository.findByParentIdAndParentType(id, PostType.TOPIC_REPLY);
         log.info("Successfully updated reply {}", id);
-        return topicReplyMapper.toResponseDto(updatedReply, attachments);
+        return topicReplyMapper.toResponseDto(updatedReply, attachments,  userId);
     }
 
     @Transactional

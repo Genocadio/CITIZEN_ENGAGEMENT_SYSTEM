@@ -21,8 +21,11 @@ public class ResponseResponseDto {
     private Status status;
     private List<AttachmentResponseDto> attachments;
     private List<CommentResponseDto> comments;
+    private List<ResponseResponseDto> children; // nullable
+    private ResponseResponseDto parent;
     private int upvoteCount;
     private int downvoteCount;
     private boolean hasUpvoted;
     private boolean hasDownvoted;
+    private double averageRating;
 }

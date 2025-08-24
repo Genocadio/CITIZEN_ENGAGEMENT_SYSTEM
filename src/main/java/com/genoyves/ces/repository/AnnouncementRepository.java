@@ -22,4 +22,13 @@ public interface AnnouncementRepository extends JpaRepository<Announcement, Long
 
     @Query("SELECT a FROM Announcement a WHERE a.title LIKE %:keyword% OR a.description LIKE %:keyword%")
     Page<Announcement> findByTitleOrDescriptionContaining(@Param("keyword") String keyword, Pageable pageable);
+
+    @Query("SELECT COUNT(a) FROM Announcement a WHERE a.createdBy.id = :userId")
+    long countByCreatedById(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(v) FROM Announcement a JOIN a.viewers v WHERE a.createdBy.id = :userId")
+    long countTotalViewsForUserAnnouncements(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(a) FROM Announcement a WHERE a.createdBy.id = :userId AND a.endTime > :now")
+    long countActiveAnnouncementsByUser(@Param("userId") Long userId, @Param("now") LocalDateTime now);
 }

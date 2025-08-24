@@ -15,4 +15,6 @@ public interface LocationRepository extends JpaRepository<Location, Long> {
     Optional<Location> findByDistrictAndSector(String district, String sector);
 
     Optional<Location> findByDistrictAndSectorAndCell(String district, String sector, String cell);
+
+
 }

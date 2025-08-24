@@ -112,13 +112,21 @@ public class IssueMapper {
         dto.setTicketId(issue.getTicketId());
         dto.setCategory(issue.getCategory());
         dto.setPrivate(issue.getIsPrivate());
+        dto.setStatus(issue.getIssueStatus());
+        dto.setUrgency(issue.getUrgency());
+        dto.setCreatedAt(issue.getCreatedAt() != null ? issue.getCreatedAt().toString() : null);
+        dto.setUpdatedAt(issue.getUpdatedAt() != null ? issue.getUpdatedAt().toString() : null);
 
         if (issue.getCreatedBy() != null) {
             dto.setCreatedBy(userMapper.toResponseDto(issue.getCreatedBy()));
         }
 
-        if (issue.getAssignedTo() != null) {
+        // Fix: Check if assignedTo is not null AND has an ID before proceeding
+        if (issue.getAssignedTo() != null && issue.getAssignedTo().getId() != null) {
             dto.setAssignedTo(userMapper.toResponseDto(issue.getAssignedTo()));
+            if (issue.getAssignedTo().getRole() != null) {
+                dto.setLevel(issue.getAssignedTo().getRole().toString());
+            }
         }
 
         if (issue.getLocation() != null) {

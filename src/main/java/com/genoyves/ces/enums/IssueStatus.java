@@ -5,5 +5,7 @@ public enum IssueStatus {
     ESCALATED,
     WAITING_FOR_USER_RESPONSE,
     CLOSED,
-    RESOLVED
+    OVERDUE,
+    RESOLVED,
+    IN_PROGRESS,
 }

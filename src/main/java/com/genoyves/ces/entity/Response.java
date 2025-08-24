@@ -6,13 +6,13 @@ import com.genoyves.ces.enums.Status;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
+import org.hibernate.annotations.Where;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 @Entity
 @Table(name = "responses")
@@ -52,13 +52,15 @@ public class Response {
     private boolean isPublic = true;
 
     // Attachments for this response
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @JoinColumn(name = "parent_id")
+    @OneToMany(mappedBy = "parentId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Where(clause = "parent_type = 'RESPONSE'")
     private List<Attachment> attachments = new ArrayList<>();
 
-    // Comments on this response
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @JoinColumn(name = "post_id")
+    // FIXED: Remove @JoinColumn to avoid foreign key constraint issues
+    @OneToMany(mappedBy = "postId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Where(clause = "post_type = 'RESPONSE'")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<Comment> comments = new ArrayList<>();
 
     // Upvotes for this response
@@ -69,6 +71,33 @@ public class Response {
             inverseJoinColumns = @JoinColumn(name = "user_id")
     )
     private Set<User> upvotes = new HashSet<>();
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_response_id")
+    private Response parent;
+
+    // Child responses
+    @OneToMany(mappedBy = "parent", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Response> children = new ArrayList<>();
+
+    @ElementCollection
+    @CollectionTable(name = "response_ratings", joinColumns = @JoinColumn(name = "response_id"))
+    @MapKeyJoinColumn(name = "user_id")
+    @Column(name = "rating")
+    private Map<User, Integer> ratings = new HashMap<>();
+
+    @Column(name = "feedback_comment", columnDefinition = "TEXT")
+    private String feedbackcomment;
+
+    public double getAverageRating() {
+        if (ratings == null || ratings.isEmpty()) {
+            return 0.0;
+        }
+        return ratings.values().stream()
+                .mapToInt(Integer::intValue)
+                .average()
+                .orElse(0.0);
+    }
 
     // Downvotes for this response
     @ManyToMany

@@ -24,9 +24,11 @@ public class AnnouncementService {
     private final AnnouncementRepository announcementRepository;
     private final AnnouncementMapper announcementMapper;
 
+
     @Transactional
     public AnnouncementResponseDto createAnnouncement(AnnouncementRequestDto requestDto, User currentUser) {
         Announcement announcement = announcementMapper.toEntity(requestDto);
+        announcement.setCreatedBy(currentUser);
         Announcement savedAnnouncement = announcementRepository.save(announcement);
         return announcementMapper.toResponseDto(savedAnnouncement, currentUser);
     }

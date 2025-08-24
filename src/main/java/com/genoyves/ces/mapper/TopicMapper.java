@@ -36,11 +36,11 @@ public class TopicMapper {
         return topic;
     }
 
-    public TopicResponseDto toResponseDto(Topic topic) {
-        return toResponseDto(topic, null);
+    public TopicResponseDto toResponseDto(Topic topic, Long userId) {
+        return toResponseDto(topic, null, userId);
     }
 
-    public TopicResponseDto toResponseDto(Topic topic, List<Attachment> attachments) {
+    public TopicResponseDto toResponseDto(Topic topic, List<Attachment> attachments, Long userId) {
         if (topic == null) {
             return null;
         }
@@ -65,6 +65,10 @@ public class TopicMapper {
                     .collect(Collectors.toList()));
         }
 
+        boolean hasUpvoted = topic.getUpvotes() != null && topic.getUpvotes().stream().anyMatch(u -> u.getId().equals(userId));
+        boolean hasDownvoted = topic.getDownvotes() != null && topic.getDownvotes().stream().anyMatch(u -> u.getId().equals(userId));
+        dto.setHasUpvoted(hasUpvoted);
+        dto.setHasDownvoted(hasDownvoted);
         // Map attachments
         if (attachments != null) {
             dto.setAttachments(attachments.stream()

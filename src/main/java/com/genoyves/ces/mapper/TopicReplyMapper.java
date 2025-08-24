@@ -30,11 +30,11 @@ public class TopicReplyMapper {
                 .build();
     }
 
-    public TopicReplyResponseDto toResponseDto(TopicReply reply) {
+    public TopicReplyResponseDto toResponseDto(TopicReply reply, Long userId) {
         return toResponseDto(reply, null);
     }
 
-    public TopicReplyResponseDto toResponseDto(TopicReply reply, List<Attachment> attachments) {
+    public TopicReplyResponseDto toResponseDto(TopicReply reply, List<Attachment> attachments, Long userId) {
         if (reply == null) {
             return null;
         }
@@ -54,7 +54,7 @@ public class TopicReplyMapper {
         // Map child replies
         if (reply.getChildReplies() != null) {
             dto.setChildReplies(reply.getChildReplies().stream()
-                    .map(this::toResponseDto)
+                    .map(childReply -> toResponseDto(childReply, null, userId))
                     .collect(Collectors.toList()));
         }
 
@@ -69,6 +69,11 @@ public class TopicReplyMapper {
         dto.setUpvoteCount(reply.getUpvotes() != null ? reply.getUpvotes().size() : 0);
         dto.setDownvoteCount(reply.getDownvotes() != null ? reply.getDownvotes().size() : 0);
 
+        // Check if the user has voted
+        boolean hasUpvoted = reply.getUpvotes() != null && reply.getUpvotes().stream().anyMatch(user -> user.getId().equals(userId));
+        boolean hasDownvoted = reply.getDownvotes() != null && reply.getDownvotes().stream().anyMatch(user -> user.getId().equals(userId));
+        dto.setHasUpvoted(hasUpvoted);
+        dto.setHasDownvoted(hasDownvoted);
         return dto;
     }
 

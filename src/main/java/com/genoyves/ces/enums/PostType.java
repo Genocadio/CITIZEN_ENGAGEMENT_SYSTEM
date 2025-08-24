@@ -9,4 +9,5 @@ public enum PostType {
     POLL,
     SURVEY,
     SURVEY_QUESTION,
+    ANNOUNCEMENT,
 }

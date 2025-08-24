@@ -14,6 +14,8 @@ The Citizen Engagement System (CES) is a modern web application built with Sprin
 - **Authentication**: JWT (JSON Web Tokens)
 - **Build Tool**: Gradle
 - **Testing**: JUnit 5, Spring Security Test, Reactor Test
+- **Containerization**: Docker & Docker Compose
+- **Production**: Deployed on Digital Ocean with Nginx reverse proxy
 
 ## 📋 Features
 
@@ -24,6 +26,9 @@ The Citizen Engagement System (CES) is a modern web application built with Sprin
 - **Validation**: Input validation with Spring Boot Validation
 - **Monitoring**: Spring Boot Actuator for application monitoring
 - **AOP**: Aspect-Oriented Programming capabilities
+- **USSD Integration**: Mobile access via USSD gateway
+- **Email System**: Automated email notifications
+- **Multi-language Support**: English, French, and Kinyarwanda
 
 ## 🔧 Prerequisites
 
@@ -112,9 +117,40 @@ The project includes:
 ## 📝 Development Status
 
 - ✅ **Current**: In-memory H2 database for rapid development
-- 🔄 **Planned**: Docker containerization
-- 🔄 **Planned**: Production database integration
+- ✅ **Current**: Docker containerization implemented
+- ✅ **Current**: Production deployment on Digital Ocean
+- ✅ **Current**: LLM-powered issue prediction and auto-escalation
+- 🔄 **Planned**: Production database migration (PostgreSQL/MySQL)
 - 🔄 **Planned**: Additional features and enhancements
+
+## 🤖 LLM-Powered Features
+
+### Issue Prediction and Auto-Escalation
+
+The CES system has been enhanced with LLM-powered capabilities for intelligent issue management:
+
+#### Features Implemented
+- **Issue Prediction**: Machine learning models predict issue severity and resolution time
+- **Auto-Escalation**: Intelligent escalation of issues based on content analysis and priority scoring
+- **Text Categorization**: Automatic categorization of issues using natural language processing
+- **Smart Routing**: AI-driven assignment of issues to appropriate team members
+
+#### Implementation Details
+- **Repository**: [CEP Escalation Prediction App](https://github.com/maxime-maker/CEP_Escalation-prediction-and-text-categorization-app)
+- **Developer**: Maxime Maker
+- **Demo Video**: [Watch Demo](https://www.loom.com/share/6f00a28647e5411ab5bf87e663db4a9f?sid=bb0968a7-f084-41ce-a453-e9d136d7d72d)
+
+#### Technical Stack
+- **Machine Learning**: Advanced ML models for prediction and classification
+- **Natural Language Processing**: Text analysis and understanding
+- **API Integration**: Seamless integration with existing CES backend
+- **Real-time Processing**: Instant analysis and decision making
+
+#### Benefits
+- **Faster Response Times**: Automated issue prioritization and routing
+- **Improved Accuracy**: ML-based predictions reduce human error
+- **Better Resource Allocation**: Smart escalation ensures critical issues get immediate attention
+- **Enhanced User Experience**: Citizens receive faster, more accurate responses
 
 ## 📚 Documentation
 

@@ -33,4 +33,16 @@ public interface TopicRepository extends JpaRepository<Topic, Long> {
     Page<Topic> findByNoRegionalFocus(Pageable pageable);
 
     Optional<Topic> findByIdAndCreatedBy(Long id, User createdBy);
+
+    @Query("SELECT COUNT(t) FROM Topic t WHERE t.createdBy.id = :userId")
+    long countByCreatedById(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(DISTINCT tr.topic.id) FROM TopicReply tr WHERE tr.createdBy.id = :userId")
+    long countTopicsWithRepliesByUser(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(DISTINCT t.id) FROM Topic t JOIN t.followers f WHERE f.id = :userId")
+    long countTopicsFollowedByUser(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(u) FROM Topic t JOIN t.upvotes u WHERE t.createdBy.id = :userId")
+    long countUpvotesForUserTopics(@Param("userId") Long userId);
 }

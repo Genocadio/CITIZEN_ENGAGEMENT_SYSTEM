@@ -1,8 +1,6 @@
 package com.genoyves.ces.entity;
 
-import com.genoyves.ces.enums.IssueStatus;
-import com.genoyves.ces.enums.IssueType;
-import com.genoyves.ces.enums.Language;
+import com.genoyves.ces.enums.*;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.Where;
@@ -71,14 +69,18 @@ public class Issue {
     @JoinColumn(name = "location_id")
     private Location location;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @JoinColumn(name = "parent_id")
+
+    private Level level;
+
+    @OneToMany(mappedBy = "parentId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Where(clause = "parent_type = 'ISSUE'")
     private List<Attachment> attachments = new ArrayList<>();
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "post_id")
+    // FIXED: Remove @JoinColumn and use @JoinFormula for flexible polymorphic association
+    @OneToMany(mappedBy = "postId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Where(clause = "post_type = 'ISSUE'")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<Comment> comments = new ArrayList<>();
 
     @ManyToMany
@@ -112,6 +114,30 @@ public class Issue {
     )
     private Set<User> followers = new HashSet<>();
 
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    private Urgency urgency;
+
+
+    public void updateUrgency(Urgency newUrgency) {
+        this.urgency = newUrgency;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void escalateLevel(Level newLevel) {
+        this.level = newLevel;
+        setIssueStatus(IssueStatus.ESCALATED);
+    }
+
     // Custom setter for issueStatus to automatically update timestamps
     public void setIssueStatus(IssueStatus issueStatus) {
         this.issueStatus = issueStatus;
@@ -130,6 +156,8 @@ public class Issue {
 
     @PrePersist
     protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
         this.lastStatusUpdateTime = LocalDateTime.now();
     }
 }

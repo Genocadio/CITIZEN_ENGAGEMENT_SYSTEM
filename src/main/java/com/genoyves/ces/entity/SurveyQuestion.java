@@ -42,10 +42,4 @@ public class SurveyQuestion {
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<SurveyAnswer> answers;
 
-    // Helper method to check if question has attachments
-    @Transient
-    public boolean hasAttachments() {
-        // Use existing Attachment entity with parentId = this.id and parentType = SURVEY_QUESTION
-        return true; // Implementation would query Attachment table
-    }
 }

@@ -15,7 +15,8 @@ public class CommentResponseDto {
     private PostType postType;
     private UserResponseDto user;
     private List<CommentResponseDto> children;
-    private boolean hasvoted;
+    private boolean hasUpvoted;
+    private boolean hasDownvoted;
     private int upvotes;
     private int downvotes;
 }

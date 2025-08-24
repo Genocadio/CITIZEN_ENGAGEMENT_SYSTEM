@@ -1,0 +1,10 @@
+build/
+!build/libs/*.jar
+.gradle
+.git
+.gitignore
+README.md
+Dockerfile
+.dockerignore
+docker-compose.yml
+*.md

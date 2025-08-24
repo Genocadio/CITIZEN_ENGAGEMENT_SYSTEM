@@ -1,8 +1,10 @@
 package com.genoyves.ces.dto.response;
 
 
+import com.genoyves.ces.enums.IssueStatus;
 import com.genoyves.ces.enums.IssueType;
 import com.genoyves.ces.enums.Language;
+import com.genoyves.ces.enums.Urgency;
 import lombok.Data;
 
 import java.util.List;
@@ -24,6 +26,9 @@ public class IssueResponseDto {
     private List<CommentResponseDto> comments;
     private IssueResponseDto parent;
     private List<IssueResponseDto> links;
+    private IssueStatus status;
+    private Urgency urgency;
+    private String level;
     private int likes;
     private int followers;
     private boolean isLikedByUser;

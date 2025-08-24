@@ -24,6 +24,8 @@ public class TopicResponseDto {
     private List<AttachmentResponseDto> attachments;
     private int upvoteCount;
     private int downvoteCount;
+    private boolean hasUpvoted;
+    private boolean hasDownvoted;
     private int followerCount;
     private boolean hasRegionalFocus;
     private int replycount;
